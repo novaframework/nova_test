@@ -777,7 +777,7 @@ split_set_cookie(CookieStr) ->
             error
     end.
 
--spec trimmed_binary(unicode:chardata()) -> binary().
+-spec trimmed_binary(string()) -> binary().
 trimmed_binary(String) ->
     case unicode:characters_to_binary(string:trim(String)) of
         Binary when is_binary(Binary) -> Binary;
@@ -787,18 +787,18 @@ trimmed_binary(String) ->
 %% httpc header values are byte lists, so each element is one byte. Only
 %% SP and HTAB are trimmed: string:trim/1 would also strip byte 16#85, which
 %% ends UTF-8 sequences such as the one for "Å".
--spec header_bytes(unicode:chardata()) -> binary().
+-spec header_bytes(string()) -> binary().
 header_bytes(Bytes) ->
     case unicode:characters_to_binary(trim_ows(Bytes), latin1, latin1) of
         Binary when is_binary(Binary) -> Binary;
         _ -> erlang:error({invalid_cookie, Bytes})
     end.
 
--spec trim_ows(unicode:chardata()) -> unicode:chardata().
+-spec trim_ows(string()) -> string().
 trim_ows(Bytes) ->
     string:trim(Bytes, both, " \t").
 
--spec cookie_attribute(unicode:chardata()) -> {binary(), binary()}.
+-spec cookie_attribute(string()) -> {binary(), binary()}.
 cookie_attribute(Attribute) ->
     case string:split(trim_ows(Attribute), "=") of
         [Name, Value] -> {header_bytes(string:lowercase(Name)), header_bytes(Value)};
