@@ -13,60 +13,60 @@ path() ->
     ?LET(
         Segments,
         non_empty(list(path_segment())),
-        list_to_binary(["/" | lists:join("/", Segments)])
+        list_to_binary(["/" | lists:join("/", gen(Segments))])
     ).
 
 path_segment() ->
     ?LET(
         S,
         non_empty(list(oneof([range($a, $z), range($0, $9), $-]))),
-        list_to_binary(S)
+        list_to_binary(gen(S))
     ).
 
 header_name() ->
     ?LET(
         Parts,
         non_empty(list(header_word())),
-        list_to_binary(lists:join("-", Parts))
+        list_to_binary(lists:join("-", gen(Parts)))
     ).
 
 header_word() ->
     ?LET(
         S,
         non_empty(list(range($a, $z))),
-        list_to_binary(S)
+        list_to_binary(gen(S))
     ).
 
 header_value() ->
     ?LET(
         S,
         non_empty(list(range($a, $z))),
-        list_to_binary(S)
+        list_to_binary(gen(S))
     ).
 
 query_key() ->
     ?LET(
         S,
         non_empty(list(range($a, $z))),
-        list_to_binary(S)
+        list_to_binary(gen(S))
     ).
 
 query_value() ->
     ?LET(
         S,
         non_empty(list(oneof([range($a, $z), range($0, $9)]))),
-        list_to_binary(S)
+        list_to_binary(gen(S))
     ).
 
 %% non_empty/1 doesn't work with map/2 in PropEr, so use SUCHTHAT
 non_empty_query_map() ->
-    ?SUCHTHAT(M, map(query_key(), query_value()), map_size(M) > 0).
+    ?SUCHTHAT(M, map(query_key(), query_value()), map_size(gen(M)) > 0).
 
 json_text() ->
     ?LET(
         S,
         non_empty(list(oneof([range($a, $z), range($A, $Z), range($0, $9), $_, $-]))),
-        list_to_binary(S)
+        list_to_binary(gen(S))
     ).
 
 ip_byte() -> range(0, 255).
@@ -81,7 +81,7 @@ prop_new_has_required_keys() ->
         {Method, Path},
         {http_method(), path()},
         begin
-            Req = nova_test_req:new(Method, Path),
+            Req = nova_test_req:new(gen(Method), gen(Path)),
             lists:all(
                 fun(K) -> maps:is_key(K, Req) end,
                 [method, path, host, port, scheme, qs, version, headers, bindings, peer]
@@ -95,7 +95,7 @@ prop_method_uppercase_binary() ->
         Method,
         http_method(),
         begin
-            Req = nova_test_req:new(Method, <<"/test">>),
+            Req = nova_test_req:new(gen(Method), <<"/test">>),
             M = maps:get(method, Req),
             is_binary(M) andalso M =:= list_to_binary(string:uppercase(binary_to_list(M)))
         end
@@ -107,7 +107,7 @@ prop_path_preserved() ->
         Path,
         path(),
         begin
-            Req = nova_test_req:new(get, Path),
+            Req = nova_test_req:new(get, gen(Path)),
             maps:get(path, Req) =:= Path
         end
     ).
@@ -118,8 +118,8 @@ prop_string_binary_path_equiv() ->
         Path,
         path(),
         begin
-            ReqBin = nova_test_req:new(get, Path),
-            ReqStr = nova_test_req:new(get, binary_to_list(Path)),
+            ReqBin = nova_test_req:new(get, gen(Path)),
+            ReqStr = nova_test_req:new(get, binary_to_list(gen(Path))),
             maps:get(path, ReqBin) =:= maps:get(path, ReqStr)
         end
     ).
@@ -133,11 +133,11 @@ prop_headers_accumulate() ->
             N1 =/= N2,
             begin
                 Req = nova_test_req:with_header(
-                    N2,
-                    V2,
+                    gen(N2),
+                    gen(V2),
                     nova_test_req:with_header(
-                        N1,
-                        V1,
+                        gen(N1),
+                        gen(V1),
                         nova_test_req:new(get, <<"/t">>)
                     )
                 ),
@@ -154,11 +154,11 @@ prop_header_last_write_wins() ->
         {header_name(), header_value(), header_value()},
         begin
             Req = nova_test_req:with_header(
-                Name,
-                V2,
+                gen(Name),
+                gen(V2),
                 nova_test_req:with_header(
-                    Name,
-                    V1,
+                    gen(Name),
+                    gen(V1),
                     nova_test_req:new(get, <<"/t">>)
                 )
             ),
@@ -172,7 +172,7 @@ prop_bindings_exact() ->
         Bindings,
         map(query_key(), query_value()),
         begin
-            Req = nova_test_req:with_bindings(Bindings, nova_test_req:new(get, <<"/t">>)),
+            Req = nova_test_req:with_bindings(gen(Bindings), nova_test_req:new(get, <<"/t">>)),
             maps:get(bindings, Req) =:= Bindings
         end
     ).
@@ -183,7 +183,7 @@ prop_query_contains_all_pairs() ->
         Params,
         non_empty_query_map(),
         begin
-            Req = nova_test_req:with_query(Params, nova_test_req:new(get, <<"/s">>)),
+            Req = nova_test_req:with_query(gen(Params), nova_test_req:new(get, <<"/s">>)),
             QS = maps:get(qs, Req),
             maps:fold(
                 fun(K, V, Acc) ->
@@ -191,7 +191,7 @@ prop_query_contains_all_pairs() ->
                     Acc andalso binary:match(QS, Pair) =/= nomatch
                 end,
                 true,
-                Params
+                gen(Params)
             )
         end
     ).
@@ -202,9 +202,9 @@ prop_query_ampersand_count() ->
         Params,
         non_empty_query_map(),
         begin
-            Req = nova_test_req:with_query(Params, nova_test_req:new(get, <<"/s">>)),
+            Req = nova_test_req:with_query(gen(Params), nova_test_req:new(get, <<"/s">>)),
             QS = maps:get(qs, Req),
-            length(binary:matches(QS, <<"&">>)) =:= maps:size(Params) - 1
+            length(binary:matches(QS, <<"&">>)) =:= maps:size(gen(Params)) - 1
         end
     ).
 
@@ -214,7 +214,7 @@ prop_body_roundtrip() ->
         Body,
         binary(),
         begin
-            Req = nova_test_req:with_body(Body, nova_test_req:new(post, <<"/up">>)),
+            Req = nova_test_req:with_body(gen(Body), nova_test_req:new(post, <<"/up">>)),
             maps:get(body, Req) =:= Body
         end
     ).
@@ -226,7 +226,7 @@ prop_peer_roundtrip() ->
         {ip_byte(), ip_byte(), ip_byte(), ip_byte(), port_number()},
         begin
             Peer = {{A, B, C, D}, Port},
-            Req = nova_test_req:with_peer(Peer, nova_test_req:new(get, <<"/i">>)),
+            Req = nova_test_req:with_peer(gen(Peer), nova_test_req:new(get, <<"/i">>)),
             maps:get(peer, Req) =:= Peer
         end
     ).
@@ -310,3 +310,6 @@ prop_json_sets_content_type_test() ->
 
 prop_json_stores_original_test() ->
     run_prop(prop_json_stores_original()).
+
+-spec gen(proper_gen:instance()) -> dynamic().
+gen(Value) -> Value.
