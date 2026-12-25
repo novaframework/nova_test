@@ -37,6 +37,12 @@ connection, so `pid`, `streamid` and the other connection keys are missing.
 """.
 -type req() :: map().
 
+-doc """
+A new mock request for `Method` and `Path`. The method becomes an uppercase
+binary and a string path a binary. The request has host `localhost`, port
+8080, scheme `http`, an empty query string, no headers, no bindings and peer
+`{{127, 0, 0, 1}, 12345}`.
+""".
 -spec new(Method :: atom(), Path :: string() | binary()) -> req().
 new(Method, Path) when is_list(Path) ->
     new(Method, list_to_binary(Path));
@@ -55,6 +61,10 @@ new(Method, Path) ->
         peer => {{127, 0, 0, 1}, 12345}
     }.
 
+-doc """
+Set the path bindings, replacing any already set. Nova's bindings have
+binary keys, for example `#{~"id" => ~"1"}`.
+""".
 -spec with_bindings(Bindings :: map(), Req :: req()) -> req().
 with_bindings(Bindings, Req) ->
     Req#{bindings => Bindings}.
@@ -75,11 +85,13 @@ with_json(Json, Req) ->
         headers => Headers#{~"content-type" => ~"application/json"}
     }.
 
+-doc "Set request header `Name` to `Value`, replacing a header with the same name. Cowboy lowercases header names, so pass `Name` in lower case.".
 -spec with_header(Name :: binary(), Value :: binary(), Req :: req()) -> req().
 with_header(Name, Value, Req) ->
     Headers = maps:get(headers, Req, #{}),
     Req#{headers => Headers#{Name => Value}}.
 
+-doc "Set `auth_data`, the value a Nova security function returns with `{true, AuthData}`.".
 -spec with_auth_data(AuthData :: term(), Req :: req()) -> req().
 with_auth_data(AuthData, Req) ->
     Req#{auth_data => AuthData}.
@@ -117,11 +129,17 @@ with_form(Fields, Req) ->
         headers => Headers#{~"content-type" => ~"application/x-www-form-urlencoded"}
     }.
 
+-doc "Set the peer address and port.".
 -spec with_peer(Peer :: {inet:ip_address(), inet:port_number()}, Req :: req()) ->
     req().
 with_peer(Peer, Req) ->
     Req#{peer => Peer}.
 
+-doc """
+Set a `multipart/form-data` body built from `Fields` with the fixed boundary
+`----nova_test_boundary`, and the matching `content-type` header. The field
+list itself is also stored under the `multipart` key.
+""".
 -spec with_multipart(Fields :: [nova_test:multipart_field()], Req :: req()) ->
     req().
 with_multipart(Fields, Req) ->
@@ -135,6 +153,10 @@ with_multipart(Fields, Req) ->
         multipart => Fields
     }.
 
+-doc """
+Set the `cookie` header from a map of binary names to binary values,
+replacing any `cookie` header already set.
+""".
 -spec with_cookies(Cookies :: map(), Req :: req()) -> req().
 with_cookies(Cookies, Req) ->
     CookieStr = maps:fold(
