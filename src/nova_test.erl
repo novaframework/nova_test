@@ -91,31 +91,51 @@ own default, when neither sets it.
 ]).
 -endif.
 
+-doc "The test configuration: a Common Test `Config` proplist, extended by `start/1,2`, `session/1` and the cookie and logging helpers with `nova_test_*` keys.".
 -type config() :: [{atom(), term()}].
 
+-doc "HTTP methods accepted by `request/4`.".
 -type method() :: delete | get | head | options | patch | post | put | trace.
 
+-doc "An HTTP response: status code, headers as `httpc` returns them (string names and values) and the body as a binary.".
 -type response() :: #{
     status := integer(),
     headers := [{string(), string()}],
     body := binary()
 }.
 
+-doc "A `multipart/form-data` part: a plain field, or a file with its filename, content type and data.".
 -type multipart_field() ::
     {field, Name :: binary(), Value :: binary()}
     | {file, Name :: binary(), Filename :: binary(), ContentType :: binary(), Data :: binary()}.
 
+-doc "Options for `csrf_token/2`: the form `field` name (binary) and the response `header` name (string) to look in.".
 -type csrf_opts() :: #{field => binary(), header => string()}.
 
+-doc "A parsed `Set-Cookie` header, as returned by `set_cookies/1`. Attribute names are lowercased.".
 -type set_cookie() :: #{
     name := binary(),
     value := binary(),
     attributes := [{binary(), binary()}]
 }.
 
+-doc "A form or query value; converted to a binary before encoding.".
 -type form_value() :: binary() | string() | atom() | integer().
+-doc "Form or query fields as a map or as a list of pairs. A list can repeat a key.".
 -type form_fields() :: #{form_value() => form_value()} | [{form_value(), form_value()}].
 
+-doc """
+Request options for the HTTP helpers.
+
+- `headers`: extra request headers as binary pairs.
+- `json`: a term sent JSON-encoded with content type `application/json`.
+- `form`: fields sent as `application/x-www-form-urlencoded`.
+- `multipart`: parts sent as `multipart/form-data` with a generated boundary.
+- `body`: a raw body, sent with `content_type` (a string) or `text/plain`.
+
+Only one body is sent; when several are given the first of `json`, `form`,
+`multipart` and `body`, in that order, is used.
+""".
 -type opts() :: #{
     headers => [{binary(), binary()}],
     json => term(),
@@ -190,38 +210,46 @@ stop(Config) ->
 
 %% HTTP methods
 
+-doc "Send a `GET` request to `Path`. Equivalent to `request(get, Path, #{}, Config)`.".
 -spec get(Path :: string(), Config :: config()) -> {ok, response()} | {error, term()}.
 get(Path, Config) ->
     request(get, Path, #{}, Config).
 
+-doc "Send a `GET` request to `Path` with `Opts`. See `request/4`.".
 -spec get(Path :: string(), Opts :: opts(), Config :: config()) ->
     {ok, response()} | {error, term()}.
 get(Path, Opts, Config) ->
     request(get, Path, Opts, Config).
 
+-doc "Send a `POST` request with no body to `Path`. Equivalent to `request(post, Path, #{}, Config)`.".
 -spec post(Path :: string(), Config :: config()) -> {ok, response()} | {error, term()}.
 post(Path, Config) ->
     request(post, Path, #{}, Config).
 
+-doc "Send a `POST` request to `Path` with `Opts`. See `request/4`.".
 -spec post(Path :: string(), Opts :: opts(), Config :: config()) ->
     {ok, response()} | {error, term()}.
 post(Path, Opts, Config) ->
     request(post, Path, Opts, Config).
 
+-doc "Send a `PUT` request to `Path` with `Opts`. See `request/4`.".
 -spec put(Path :: string(), Opts :: opts(), Config :: config()) ->
     {ok, response()} | {error, term()}.
 put(Path, Opts, Config) ->
     request(put, Path, Opts, Config).
 
+-doc "Send a `PATCH` request to `Path` with `Opts`. See `request/4`.".
 -spec patch(Path :: string(), Opts :: opts(), Config :: config()) ->
     {ok, response()} | {error, term()}.
 patch(Path, Opts, Config) ->
     request(patch, Path, Opts, Config).
 
+-doc "Send a `DELETE` request to `Path`. Equivalent to `request(delete, Path, #{}, Config)`.".
 -spec delete(Path :: string(), Config :: config()) -> {ok, response()} | {error, term()}.
 delete(Path, Config) ->
     request(delete, Path, #{}, Config).
 
+-doc "Send a `DELETE` request to `Path` with `Opts`. See `request/4`.".
 -spec delete(Path :: string(), Opts :: opts(), Config :: config()) ->
     {ok, response()} | {error, term()}.
 delete(Path, Opts, Config) ->
@@ -273,6 +301,7 @@ request(Method, Path, Opts, Config) ->
 -spec status(response()) -> integer().
 status(#{status := Status}) -> Status.
 
+-doc "The response body as a binary.".
 -spec body(response()) -> binary().
 body(#{body := Body}) -> Body.
 
@@ -281,6 +310,7 @@ body(#{body := Body}) -> Body.
 json(#{body := Body}) ->
     nova_test_json:decode(Body).
 
+-doc "All response headers, in the order received, as `{Name, Value}` strings.".
 -spec headers(response()) -> [{string(), string()}].
 headers(#{headers := Headers}) -> Headers.
 
@@ -549,6 +579,10 @@ disable_logging(Config) ->
 
 %% Multipart
 
+-doc """
+Encode `Fields` as a `multipart/form-data` body using `Boundary`, as iodata.
+The caller sets the `content-type` header with the same boundary.
+""".
 -spec build_multipart_body([multipart_field()], Boundary :: binary()) -> iolist().
 build_multipart_body(Fields, Boundary) ->
     Parts = [multipart_part(Field, Boundary) || Field <- Fields],

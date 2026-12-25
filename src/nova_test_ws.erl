@@ -35,6 +35,7 @@ The upgrade request carries the cookies `Config` holds for `Path` (see
 ]).
 -endif.
 
+-doc "An open WebSocket connection returned by `connect/2,3`.".
 -type conn() :: #{
     gun_pid := pid(),
     stream_ref := reference(),
@@ -42,11 +43,13 @@ The upgrade request carries the cookies `Config` holds for `Path` (see
     config := [{atom(), term()}]
 }.
 
+-doc "Options for `connect/3`: extra upgrade request `headers`. `protocols` is accepted but not used.".
 -type ws_opts() :: #{
     headers => [{binary(), binary()}],
     protocols => [binary()]
 }.
 
+-doc "Equivalent to `connect(Path, #{}, Config)`.".
 -spec connect(Path :: string(), Config :: [{atom(), term()}]) ->
     {ok, conn()} | {error, term()}.
 connect(Path, Config) ->
@@ -98,19 +101,28 @@ connect(Path, Opts, Config) ->
             {error, Reason}
     end.
 
+-doc "Send `Text` as a text frame. Returns `ok` without waiting for the server.".
 -spec send_text(Text :: binary(), Conn :: conn()) -> ok.
 send_text(Text, #{gun_pid := Pid, stream_ref := Ref, config := Config}) ->
     maybe_log_ws("SEND", Text, Config),
     gun:ws_send(Pid, Ref, {text, Text}).
 
+-doc "Encode `Json` and send it as a text frame.".
 -spec send_json(Json :: term(), Conn :: conn()) -> ok.
 send_json(Json, Conn) ->
     send_text(nova_test_json:encode(Json), Conn).
 
+-doc "Equivalent to `recv(Conn, 5000)`.".
 -spec recv(Conn :: conn()) -> {ok, binary()} | {error, timeout | term()}.
 recv(Conn) ->
     recv(Conn, 5000).
 
+-doc """
+Wait up to `Timeout` milliseconds for the next text or binary frame and
+return `{ok, Data}`. Returns `{error, closed}` or `{error, {closed, Code}}`
+when the server closes the socket, `{error, {gun_down, Reason}}` when the
+connection process exits, and `{error, timeout}` otherwise.
+""".
 -spec recv(Conn :: conn(), Timeout :: non_neg_integer()) ->
     {ok, binary()} | {error, timeout | term()}.
 recv(#{gun_pid := Pid, stream_ref := Ref, monitor_ref := MonRef, config := Config}, Timeout) ->
@@ -131,10 +143,15 @@ recv(#{gun_pid := Pid, stream_ref := Ref, monitor_ref := MonRef, config := Confi
         {error, timeout}
     end.
 
+-doc "Equivalent to `recv_json(Conn, 5000)`.".
 -spec recv_json(Conn :: conn()) -> {ok, dynamic()} | {error, term()}.
 recv_json(Conn) ->
     recv_json(Conn, 5000).
 
+-doc """
+Like `recv/2`, but decodes the frame as JSON. Raises
+`{json_decode_failed, Reason}` when the frame is not valid JSON.
+""".
 -spec recv_json(Conn :: conn(), Timeout :: non_neg_integer()) -> {ok, dynamic()} | {error, term()}.
 recv_json(Conn, Timeout) ->
     case recv(Conn, Timeout) of
@@ -144,6 +161,7 @@ recv_json(Conn, Timeout) ->
             {error, Reason}
     end.
 
+-doc "Close the connection and its `gun` process. Always returns `ok`.".
 -spec close(Conn :: conn()) -> ok.
 close(#{gun_pid := Pid, monitor_ref := MonRef, config := Config}) ->
     maybe_log_ws("CLOSE", "", Config),
