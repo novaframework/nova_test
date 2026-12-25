@@ -19,3 +19,4 @@ jobs:
       enable-elp-lint: true
       enable-elp-eqwalize: true
       elp-eqwalize-scope: 'all'
+      audit-provenance: true
