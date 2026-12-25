@@ -43,7 +43,11 @@ The upgrade request carries the cookies `Config` holds for `Path` (see
     config := [{atom(), term()}]
 }.
 
--doc "Options for `connect/3`: extra upgrade request `headers`. `protocols` is accepted but not used.".
+-doc """
+Options for `connect/3`: extra upgrade request `headers`, and `protocols`,
+the subprotocols offered in `sec-websocket-protocol`. The server may pick
+one of them or none.
+""".
 -type ws_opts() :: #{
     headers => [{binary(), binary()}],
     protocols => [binary()]
@@ -70,7 +74,7 @@ connect(Path, Opts, Config) ->
     case gun:await_up(GunPid, 5000) of
         {ok, _Protocol} ->
             Headers = nova_test:with_cookie_header(maps:get(headers, Opts, []), Path, Config),
-            StreamRef = gun:ws_upgrade(GunPid, Path, Headers),
+            StreamRef = gun:ws_upgrade(GunPid, Path, Headers, upgrade_opts(Opts)),
             MonRef = monitor(process, GunPid),
             receive
                 {gun_upgrade, GunPid, StreamRef, [<<"websocket">>], _RespHeaders} ->
@@ -170,6 +174,11 @@ close(#{gun_pid := Pid, monitor_ref := MonRef, config := Config}) ->
     ok.
 
 %% Internal
+
+upgrade_opts(#{protocols := [_ | _] = Protocols}) ->
+    #{protocols => [{P, gun_ws_h} || P <- Protocols]};
+upgrade_opts(_Opts) ->
+    #{}.
 
 maybe_log_ws(Action, Detail, Config) ->
     case proplists:get_value(nova_test_logging, Config, false) of
